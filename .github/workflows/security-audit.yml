@@ -15,13 +15,14 @@ jobs:
   security_audit:
     name: Security Audit
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
-      - name: Cache cargo bin
-        uses: actions/cache@v6
         with:
-          path: ~/.cargo/bin
-          key: ${{ runner.os }}-cargo-audit-v0.22.0
-      - uses: rustsec/audit-check@v2
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          toolchain: stable
+      - uses: rustsec/actions/cargo-audit-install@main
+      - run: cargo audit
