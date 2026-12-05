@@ -19,7 +19,8 @@ using const generics.
 ## Goals
 
 - Supports `no_std`-friendly const generic stack-allocated big integers.
-- Constant-time by default. Variable-time functions are explicitly marked as such.
+- [Constant-time by default](#security-notes). Variable-time functions are
+  explicitly marked as such.
 - Leverage what is possible today with const generics on `stable` rust.
 - Support `const fn` as much as possible with the goal of being able to compute
   values at compile-time.
@@ -62,6 +63,11 @@ Note that the implementation has diverged significantly since the last audit.
 
 All functions contained in the crate are designed to execute in constant
 time unless explicitly specified otherwise (via a `*_vartime` name suffix).
+
+Constant-time behavior assumes an optimized build with `debug-assertions = false`
+and `overflow-checks = false`, as in Cargo's default [`release` profile].
+Enabling either option can introduce branches on secret values even when no
+assertion fails and no arithmetic overflows.
 
 ## Minimum Supported Rust Version (MSRV) Policy
 
@@ -108,3 +114,4 @@ dual licensed as above, without any additional terms or conditions.
 [BINSEC]: https://binsec.github.io/
 [audited by NCC Group]: https://www.nccgroup.com/us/research-blog/public-report-entropyrust-cryptography-review/
 [Entropy]: https://entropy.xyz/
+[`release` profile]: https://doc.rust-lang.org/cargo/reference/profiles.html#release
