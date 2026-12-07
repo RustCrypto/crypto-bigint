@@ -5,7 +5,7 @@
 mod common;
 
 use common::to_biguint;
-use crypto_bigint::{Invert, U256, const_monty_params, modular::ConstMontyParams};
+use crypto_bigint::{Choice, Invert, U256, const_monty_params, modular::ConstMontyParams};
 use num_bigint::BigUint;
 use num_modular::ModularUnaryOps;
 use proptest::prelude::*;
@@ -24,6 +24,23 @@ fn retrieve_biguint(monty_form: &ConstMontyForm) -> BigUint {
 
 fn reduce(n: &U256) -> ConstMontyForm {
     ConstMontyForm::new(n)
+}
+
+#[test]
+fn const_select_and_swap() {
+    const A: ConstMontyForm = ConstMontyForm::ONE;
+    const B: ConstMontyForm = A.neg();
+
+    const fn swapped(choice: Choice) -> (ConstMontyForm, ConstMontyForm) {
+        let (mut a, mut b) = (A, B);
+        a.swap_if(&mut b, choice);
+        (a, b)
+    }
+
+    assert_eq!(const { A.select(&B, Choice::FALSE) }, A);
+    assert_eq!(const { A.select(&B, Choice::TRUE) }, B);
+    assert_eq!(const { swapped(Choice::FALSE) }, (A, B));
+    assert_eq!(const { swapped(Choice::TRUE) }, (B, A));
 }
 
 prop_compose! {
