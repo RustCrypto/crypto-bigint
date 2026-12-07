@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.7.12 (2026-12-06)
+### Security
+- Remove the modulus-dependent branch and allocation for modulus `1` in `BoxedMontyParams::new`
+  and clamp the leading-zero count in constant time ([#1401])
+
+### Added
+- `ConstMontyForm::{select, swap_if}` for constant-time selection and conditional swapping in
+  `const fn` ([#1413])
+
+### Changed
+- Speed up `Uint::ct_assign` and Montgomery-form `ct_select` in downstream crates without LTO ([#1410])
+- Document that constant-time behavior assumes an optimized build with `debug-assertions = false`
+  and `overflow-checks = false` ([#1411])
+- Clarify that `BoxedUint::{from_be_slice, from_le_slice}` discard high bits above the requested
+  precision in the most significant byte ([#1383])
+
+[#1383]: https://github.com/RustCrypto/crypto-bigint/pull/1383
+[#1401]: https://github.com/RustCrypto/crypto-bigint/pull/1401
+[#1410]: https://github.com/RustCrypto/crypto-bigint/pull/1410
+[#1411]: https://github.com/RustCrypto/crypto-bigint/pull/1411
+[#1413]: https://github.com/RustCrypto/crypto-bigint/pull/1413
+
 ## 0.7.11 (2026-11-08)
 ### Security
 - Fixed Thumb-1 constant-time issues ([#1391], [#1399])
