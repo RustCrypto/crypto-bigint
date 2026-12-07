@@ -1,11 +1,34 @@
 //! Constant-time support: impls of `Ct*` traits and constant-time `const fn` operations.
 
 use super::{ConstMontyForm, ConstMontyParams};
-use crate::{Choice, CtAssign, CtEq};
+use crate::{Choice, CtAssign, CtEq, Uint};
 use ctutils::{CtAssignSlice, CtEqSlice, CtGt, CtLt, CtSelectUsingCtAssign};
 
 #[cfg(feature = "subtle")]
 use crate::CtSelect;
+
+impl<MOD: ConstMontyParams<LIMBS>, const LIMBS: usize> ConstMontyForm<MOD, LIMBS> {
+    /// Select `self` for [`Choice::FALSE`] or `other` for [`Choice::TRUE`] in constant time.
+    #[inline]
+    #[must_use]
+    pub const fn select(&self, other: &Self, choice: Choice) -> Self {
+        Self::from_montgomery(Uint::select(
+            self.as_montgomery(),
+            other.as_montgomery(),
+            choice,
+        ))
+    }
+
+    /// Swap `self` and `other` in constant time when `choice` is [`Choice::TRUE`].
+    #[inline]
+    pub const fn swap_if(&mut self, other: &mut Self, choice: Choice) {
+        Uint::conditional_swap(
+            &mut self.montgomery_form,
+            &mut other.montgomery_form,
+            choice,
+        );
+    }
+}
 
 impl<MOD, const LIMBS: usize> CtAssign for ConstMontyForm<MOD, LIMBS>
 where
