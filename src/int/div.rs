@@ -184,9 +184,10 @@ impl<const LIMBS: usize> Int<LIMBS> {
         let inv_remainder = rhs_mag.as_ref().wrapping_sub(&remainder);
         let remainder = Uint::select(&remainder, &inv_remainder, modify);
 
-        // Negate output when lhs and rhs have opposing signs.
+        // Negate quotient when lhs and rhs have opposing signs, and negate remainder when rhs is
+        // negative so `self == quotient * rhs + remainder` holds.
         let quotient = Int::new_from_abs_sign(quotient, opposing_signs);
-        let remainder = remainder.as_int().wrapping_neg_if(opposing_signs); // rem always small enough for safe as_int conversion
+        let remainder = remainder.as_int().wrapping_neg_if(rhs_sgn); // rem always small enough for safe as_int conversion
 
         (quotient, remainder)
     }
@@ -261,7 +262,7 @@ impl<const LIMBS: usize> Int<LIMBS> {
     ///
     /// let (quotient, remainder) = I128::from(-8).checked_div_rem_floor(&three);
     /// assert_eq!(quotient.unwrap(), I128::from(-3));
-    /// assert_eq!(remainder, I128::from(-1));
+    /// assert_eq!(remainder, I128::from(1));
     ///
     /// let minus_three = I128::from(-3).to_nz().unwrap();
     /// let (quotient, remainder) = I128::from(8).checked_div_rem_floor(&minus_three);
@@ -270,7 +271,7 @@ impl<const LIMBS: usize> Int<LIMBS> {
     ///
     /// let (quotient, remainder) = I128::from(-8).checked_div_rem_floor(&minus_three);
     /// assert_eq!(quotient.unwrap(), I128::from(2));
-    /// assert_eq!(remainder, I128::from(2));
+    /// assert_eq!(remainder, I128::from(-2));
     /// ```
     #[must_use]
     pub const fn checked_div_rem_floor<const RHS_LIMBS: usize>(
@@ -294,9 +295,10 @@ impl<const LIMBS: usize> Int<LIMBS> {
         let inv_remainder = rhs_mag.as_ref().wrapping_sub(&remainder);
         let remainder = Uint::select(&remainder, &inv_remainder, modify);
 
-        // Negate output when lhs and rhs have opposing signs.
+        // Negate quotient when lhs and rhs have opposing signs, and negate remainder when rhs is
+        // negative so `self == quotient * rhs + remainder` holds.
         let quotient = Int::new_from_abs_sign(quotient, opposing_signs);
-        let remainder = remainder.as_int().wrapping_neg_if(opposing_signs); // rem always small enough for safe as_int conversion
+        let remainder = remainder.as_int().wrapping_neg_if(rhs_sgn); // rem always small enough for safe as_int conversion
 
         (quotient, remainder)
     }
