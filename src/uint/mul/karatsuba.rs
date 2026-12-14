@@ -319,6 +319,8 @@ const fn add_wide_block(
     out: &mut UintRef,
     incoming_hi_carry: Limb,
 ) -> Limb {
+    // Prevent LLVM from inlining all const-generic scratch frames into the dispatcher.
+    #[inline(never)]
     const fn inner<const LIMBS: usize>(
         x: &UintRef,
         y: &UintRef,
@@ -347,6 +349,8 @@ const fn add_wide_block(
 /// (`LIMBS` in `{16, 32, 64, 128, 256}`) and `out.nlimbs() >= 1`.
 ///
 /// Returns the carry limb out of `out` (modulo `B`) from the partial products `i + j < out.nlimbs()`.
+// Prevent LLVM from inlining all const-generic scratch frames into the dispatcher/caller.
+#[inline(never)]
 const fn wrapping_mul_pow2_block<const LIMBS: usize>(
     x: &UintRef,
     y: &UintRef,
@@ -580,6 +584,8 @@ const fn select_square_split(x_len: usize, out_len: usize) -> usize {
 
 /// Write `x0^2` into `dst` (`dst.nlimbs() == 2 * limbs`).
 const fn square_diag_block(limbs: usize, x0: &UintRef, dst: &mut UintRef) {
+    // Prevent LLVM from inlining all const-generic scratch frames into the dispatcher.
+    #[inline(never)]
     const fn inner<const LIMBS: usize>(x0: &UintRef, dst: &mut UintRef) {
         let z0 = widening_square_fixed::<LIMBS>(x0);
         let (lo, hi) = dst.split_at_mut(LIMBS);
@@ -603,6 +609,8 @@ const fn square_diag_block(limbs: usize, x0: &UintRef, dst: &mut UintRef) {
 /// tail-limb convention (preserving overflow signaling for `check_square_overflow`) rather than
 /// truncated schoolbook multiplication carry semantics.
 const fn square_tail_block(limbs: usize, x: &UintRef, out: &mut UintRef) -> Limb {
+    // Prevent LLVM from inlining all const-generic scratch frames into the dispatcher.
+    #[inline(never)]
     const fn inner<const LIMBS: usize>(x: &UintRef, out: &mut UintRef) -> Limb {
         let (x0, x1) = x.split_at(LIMBS);
         let (lo, hi) = out.split_at_mut(LIMBS);
@@ -636,6 +644,8 @@ const fn square_tail_block(limbs: usize, x: &UintRef, out: &mut UintRef) -> Limb
 
 /// Add `2 * x0 * x1` into `hi` (`out[off_out + limbs ..]`), returning the carry out of `hi`.
 const fn add_double_cross_term(limbs: usize, x0: &UintRef, x1: &UintRef, hi: &mut UintRef) -> Limb {
+    // Prevent LLVM from inlining all const-generic scratch frames into the dispatcher.
+    #[inline(never)]
     const fn inner<const LIMBS: usize>(x0: &UintRef, x1: &UintRef, hi: &mut UintRef) -> Limb {
         let mut dx0 = Uint::<LIMBS>::ZERO;
         dx0.as_mut_uint_ref().copy_from(x0);
