@@ -452,3 +452,118 @@ proptest! {
         prop_assert!(rtp > a || a.wrapping_add(Limb::ONE).is_zero().to_bool());
     }
 }
+
+#[cfg(not(miri))]
+#[test]
+fn large_boxed_uint_mul_and_square_on_constrained_stack() {
+    use crypto_bigint::WrappingMul;
+
+    // Unoptimized fixed-size arithmetic can materialize additional
+    // stack temporaries, especially across different targets and ABIs.
+    const STACK_SIZE: usize = if cfg!(debug_assertions) {
+        1024 * 1024
+    } else {
+        256 * 1024
+    };
+    const K_LIMBS: usize = 4097;
+    const M_LIMBS: usize = 2049;
+    const N_LIMBS: usize = 8193;
+
+    let handle = std::thread::Builder::new()
+        .name("karatsuba-constrained-stack".into())
+        .stack_size(STACK_SIZE)
+        .spawn(|| {
+            // 1. Wide and wrapping square of 8193-limb `MAX`: (B^n - 1)^2 = B^(2n) - 2*B^n + 1.
+            let max_n = BoxedUint::max(u32::try_from(N_LIMBS).unwrap() * Limb::BITS);
+            let max_n_sq = max_n.concatenating_square();
+            assert_eq!(max_n_sq.nlimbs(), N_LIMBS * 2);
+            assert_eq!(max_n_sq.as_limbs()[0], Limb::ONE);
+            assert!(
+                max_n_sq.as_limbs()[1..N_LIMBS]
+                    .iter()
+                    .all(|&l| l == Limb::ZERO)
+            );
+            assert_eq!(max_n_sq.as_limbs()[N_LIMBS], Limb(Word::MAX - 1));
+            assert!(
+                max_n_sq.as_limbs()[N_LIMBS + 1..]
+                    .iter()
+                    .all(|&l| l == Limb::MAX)
+            );
+
+            let max_n_wrap_sq = max_n.wrapping_square();
+            assert_eq!(
+                max_n_wrap_sq,
+                BoxedUint::one_with_precision(max_n.bits_precision())
+            );
+
+            // 2. Asymmetric wide and wrapping mul: (B^k - 1) * (B^m - 1) for k > m.
+            let max_k = BoxedUint::max(u32::try_from(K_LIMBS).unwrap() * Limb::BITS);
+            let max_m = BoxedUint::max(u32::try_from(M_LIMBS).unwrap() * Limb::BITS);
+            let prod_km = max_k.concatenating_mul(&max_m);
+            assert_eq!(prod_km.nlimbs(), K_LIMBS + M_LIMBS);
+            assert_eq!(prod_km.as_limbs()[0], Limb::ONE);
+            assert!(
+                prod_km.as_limbs()[1..M_LIMBS]
+                    .iter()
+                    .all(|&l| l == Limb::ZERO)
+            );
+            assert!(
+                prod_km.as_limbs()[M_LIMBS..K_LIMBS]
+                    .iter()
+                    .all(|&l| l == Limb::MAX)
+            );
+            assert_eq!(prod_km.as_limbs()[K_LIMBS], Limb(Word::MAX - 1));
+            assert!(
+                prod_km.as_limbs()[K_LIMBS + 1..]
+                    .iter()
+                    .all(|&l| l == Limb::MAX)
+            );
+
+            assert_eq!(max_m.concatenating_mul(&max_k), prod_km);
+            assert_eq!(
+                max_k.wrapping_mul(&max_m),
+                prod_km.clone().resize_unchecked(max_k.bits_precision())
+            );
+            assert_eq!(
+                max_m.wrapping_mul(&max_k),
+                prod_km.resize_unchecked(max_m.bits_precision())
+            );
+
+            // 3. Non-trivial patterned operands across mul/square/wrapping/concatenating.
+            let a_words: Vec<Word> = (0..K_LIMBS)
+                .map(|i| {
+                    (i as Word).wrapping_mul(Word::from(0x9e37_79b9u32))
+                        ^ Word::from(0x5a5a_a5a5u32)
+                })
+                .collect();
+            let b_words: Vec<Word> = (0..M_LIMBS)
+                .map(|i| {
+                    (i as Word).wrapping_mul(Word::from(0x85eb_ca6bu32))
+                        ^ Word::from(0x3c3c_c3c3u32)
+                })
+                .collect();
+            let a = BoxedUint::from_words(a_words);
+            let b = BoxedUint::from_words(b_words);
+
+            let ab = a.concatenating_mul(&b);
+            assert_eq!(b.concatenating_mul(&a), ab);
+            assert_eq!(
+                WrappingMul::wrapping_mul(&a, &b),
+                ab.clone().resize_unchecked(a.bits_precision())
+            );
+            assert_eq!(
+                WrappingMul::wrapping_mul(&b, &a),
+                ab.resize_unchecked(b.bits_precision())
+            );
+
+            let aa_mul = a.concatenating_mul(&a);
+            let aa_sq = a.concatenating_square();
+            assert_eq!(aa_sq, aa_mul);
+            assert_eq!(a.wrapping_square(), a.wrapping_mul(&a));
+        })
+        .expect("failed to spawn constrained-stack thread");
+
+    handle
+        .join()
+        .expect("large BoxedUint mul/square overflowed constrained stack or panicked");
+}
