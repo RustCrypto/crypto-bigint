@@ -1,4 +1,4 @@
-name: cargo-checkct
+name: ctverify
 
 on:
   pull_request:
@@ -14,12 +14,8 @@ permissions:
   contents: read
 
 jobs:
-  checkct:
+  ctverify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: RustCrypto/cargo-checkct@main
-        with:
-          directory: .
-          timeout: 120
-          checks: control-flow,memory-access,dividend,divisor
+      - uses: RustCrypto/ctverify@25b8ca659e9986eaa238d98603e21d9a4f0e0aedc5e961fafee348b5adfbef98
