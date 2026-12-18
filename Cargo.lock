@@ -92,15 +92,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "checkct_macros"
-version = "0.1.0"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.10",
-]
-
-[[package]]
 name = "ciborium"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -276,29 +267,6 @@ name = "der"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6a996a108feb8b427a6e12fcf6af4aa83409b79d72c15337d7741368131ee004"
-
-[[package]]
-name = "driver"
-version = "0.0.0"
-dependencies = [
- "checkct_macros",
- "crypto-bigint",
- "driver-opt0",
- "rand_core 0.10.1",
- "rand_core 0.6.4",
- "rand_core 0.9.5",
-]
-
-[[package]]
-name = "driver-opt0"
-version = "0.0.0"
-dependencies = [
- "checkct_macros",
- "crypto-bigint",
- "rand_core 0.10.1",
- "rand_core 0.6.4",
- "rand_core 0.9.5",
-]
 
 [[package]]
 name = "either"
@@ -615,12 +583,6 @@ dependencies = [
  "ppv-lite86",
  "rand_core 0.9.5",
 ]
-
-[[package]]
-name = "rand_core"
-version = "0.6.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ec0be4795e2f6a28069bec0b5ff3e2ac9bafc99e6a9a7dc3547996c5c816922c"
 
 [[package]]
 name = "rand_core"
