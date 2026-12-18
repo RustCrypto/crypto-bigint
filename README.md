@@ -40,9 +40,8 @@ This crate is designed to operate in constant-time on the following CPU architec
 - `x86_64` ✅
 - `wasm32`
 
-✅: indicates architectures where we use [`cargo checkct`] / [BINSEC] in CI to
-ensure that, for functions with `checkct` assertions, changes do not introduce
-variable-time operations.
+✅ indicates architectures where CI uses [`ctverify`] and [BINSEC] to check
+the operations covered by our [verification drivers](ctverify/).
 
 Other architectures are officially unsupported, however a use-at-your-own-risk
 portable fallback implementation based on bitwise arithmetic and `black_box` is
@@ -110,7 +109,7 @@ dual licensed as above, without any additional terms or conditions.
 [//]: # (links)
 
 [RustCrypto]: https://github.com/rustcrypto
-[`cargo checkct`]: https://github.com/Ledger-Donjon/cargo-checkct
+[`ctverify`]: https://github.com/RustCrypto/ctverify
 [BINSEC]: https://binsec.github.io/
 [audited by NCC Group]: https://www.nccgroup.com/us/research-blog/public-report-entropyrust-cryptography-review/
 [Entropy]: https://entropy.xyz/
