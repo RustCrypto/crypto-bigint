@@ -16,6 +16,16 @@ permissions:
 jobs:
   ctverify:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - backend: binsec
+          - backend: wasmcop
+            build: nlimbs
     steps:
       - uses: actions/checkout@v7
-      - uses: RustCrypto/ctverify@v0.2.0
+      - uses: RustCrypto/ctverify@master
+        with:
+          backend: ${{ matrix.backend }}
+          build: ${{ matrix.build }}
