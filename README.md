@@ -38,7 +38,7 @@ This crate is designed to operate in constant-time on the following CPU architec
 - `thumbv7` (with checks for `thumbv7em` ✅)
 - `x86`
 - `x86_64` ✅
-- `wasm32`
+- `wasm32` (`nlimbs` only, sampled with [Wasmcop] on Cranelift and Singlepass)
 
 ✅ indicates architectures where CI uses [`ctverify`] and [BINSEC] to check
 the operations covered by our [verification drivers](ctverify/).
@@ -111,6 +111,7 @@ dual licensed as above, without any additional terms or conditions.
 [RustCrypto]: https://github.com/rustcrypto
 [`ctverify`]: https://github.com/RustCrypto/ctverify
 [BINSEC]: https://binsec.github.io/
+[Wasmcop]: https://github.com/jedisct1/wasmcop
 [audited by NCC Group]: https://www.nccgroup.com/us/research-blog/public-report-entropyrust-cryptography-review/
 [Entropy]: https://entropy.xyz/
 [`release` profile]: https://doc.rust-lang.org/cargo/reference/profiles.html#release
