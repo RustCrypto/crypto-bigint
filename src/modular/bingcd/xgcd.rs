@@ -105,6 +105,36 @@ impl<const LIMBS: usize> DividedPatternXgcdOutput<LIMBS> {
     }
 }
 
+pub(crate) type DividedIntXgcdOutput<const LIMBS: usize> =
+    RawXgcdOutput<LIMBS, DividedIntMatrix<LIMBS>>;
+
+impl<const LIMBS: usize> DividedIntXgcdOutput<LIMBS> {
+    /// Divide `self.matrix.inner` by `2^self.matrix.k`, allowing us to simplify `inner` from a
+    /// [`DividedIntMatrix`] to a [`PatternMatrix`].
+    ///
+    /// See [`DividedPatternXgcdOutput::divide`] for details.
+    pub(crate) const fn divide(self) -> PatternXgcdOutput<LIMBS> {
+        let (matrix, m01_sign_mismatch) = self.matrix.to_divided_pattern_matrix();
+        let mut output = DividedPatternXgcdOutput {
+            gcd: self.gcd,
+            matrix,
+        }
+        .divide();
+
+        // Correct the sign of `m01`, which is only defined modulo `lhs/gcd`.
+        //
+        // On a mismatch, `m00` and `m01` were both positive, since
+        // `m00 * lhs + m01 * rhs = 2^k * gcd > 0`. This also implies `m00, m01 < 2^k`, so the
+        // division yields `0 < m00 ≤ rhs/gcd` and `0 < m01 ≤ lhs/gcd` with
+        // `m00 * lhs + m01 * rhs = gcd + lhs * rhs / gcd`. Replacing `m01` by `lhs/gcd - m01`
+        // hence gives `m00 * lhs - m01 * rhs = gcd`, as `pattern` prescribes.
+        let PatternMatrix { m01, m11, .. } = &mut output.matrix;
+        *m01 = Uint::select(m01, &m11.wrapping_sub(m01), m01_sign_mismatch);
+
+        output
+    }
+}
+
 pub(crate) type PatternXgcdOutput<const LIMBS: usize> = RawXgcdOutput<LIMBS, PatternMatrix<LIMBS>>;
 
 impl<const LIMBS: usize> PatternXgcdOutput<LIMBS> {
@@ -226,7 +256,7 @@ impl<const LIMBS: usize> OddUint<LIMBS> {
     ///
     /// Ref: Pornin, Optimized Binary GCD for Modular Inversion, Algorithm 2.
     /// <https://eprint.iacr.org/2020/972.pdf>.
-    pub(crate) const fn optimized_binxgcd(&self, rhs: &Self) -> DividedPatternXgcdOutput<LIMBS> {
+    pub(crate) const fn optimized_binxgcd(&self, rhs: &Self) -> DividedIntXgcdOutput<LIMBS> {
         assert!(Self::BITS >= U128::BITS);
         self.optimized_binxgcd_::<SUMMARY_BITS, SUMMARY_LIMBS, DOUBLE_SUMMARY_LIMBS>(rhs)
     }
@@ -254,7 +284,7 @@ impl<const LIMBS: usize> OddUint<LIMBS> {
     >(
         &self,
         rhs: &Self,
-    ) -> DividedPatternXgcdOutput<LIMBS> {
+    ) -> DividedIntXgcdOutput<LIMBS> {
         let (mut a, mut b) = (*self.as_ref(), *rhs.as_ref());
         let mut state = DividedIntMatrix::UNIT;
 
@@ -297,8 +327,7 @@ impl<const LIMBS: usize> OddUint<LIMBS> {
             .to_odd()
             .expect_copied("gcd of an odd value with something else is always odd");
 
-        let matrix = state.to_divided_pattern_matrix();
-        DividedPatternXgcdOutput { gcd, matrix }
+        DividedIntXgcdOutput { gcd, matrix: state }
     }
 
     /// Executes the optimized Binary GCD inner loop.
@@ -770,6 +799,21 @@ mod tests {
 
             // Case #4: a < b but a.compact() = b.compact()
             test(b, a);
+        }
+
+        #[test]
+        fn test_optimized_binxgcd_top_row_same_sign() {
+            // While reducing these inputs, `a` or `b` turns negative in such a way that both
+            // elements in the top row of the state matrix end up being positive.
+            let a = U256::from_be_hex(
+                "0000000000000000FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+            );
+            let b = U256::from_be_hex(
+                "7FFFFFFFFFFFFFFF8000000000000000FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+            );
+            let output = a.to_odd().unwrap().optimized_binxgcd(&b.to_odd().unwrap());
+            assert!(output.matrix.to_divided_pattern_matrix().1.to_bool());
+            test(a, b);
         }
 
         #[test]

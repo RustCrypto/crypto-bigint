@@ -50,7 +50,12 @@ impl<const LIMBS: usize> IntMatrix<LIMBS> {
         self.m11 = self.m11.wrapping_neg_if(negate);
     }
 
-    pub(super) const fn to_pattern_matrix(self) -> PatternMatrix<LIMBS> {
+    /// Convert this matrix to a [`PatternMatrix`].
+    ///
+    /// A [`PatternMatrix`] cannot represent a row whose elements are both strictly positive or both
+    /// strictly negative. The returned [`Choice`] is truthy when this applies to the top row; in
+    /// that case, the sign of `m01` is the opposite of what `pattern` indicates.
+    pub(super) const fn to_pattern_matrix(self) -> (PatternMatrix<LIMBS>, Choice) {
         let (abs_m00, m00_is_negative) = self.m00.abs_sign();
         let (abs_m01, m01_is_negative) = self.m01.abs_sign();
         let (abs_m10, m10_is_negative) = self.m10.abs_sign();
@@ -72,13 +77,19 @@ impl<const LIMBS: usize> IntMatrix<LIMBS> {
             .or(pattern_vote_3)
             .or(pattern_vote_4);
 
-        PatternMatrix {
+        let m01_sign_mismatch = m00_is_zero
+            .or(m01_is_zero)
+            .not()
+            .and(m00_is_negative.xor(m01_is_negative).not());
+
+        let matrix = PatternMatrix {
             m00: abs_m00.checked_drop_extension().expect_copied("m00 fits"),
             m01: abs_m01.checked_drop_extension().expect_copied("m01 fits"),
             m10: abs_m10.checked_drop_extension().expect_copied("m10 fits"),
             m11: abs_m11.checked_drop_extension().expect_copied("m11 fits"),
             pattern,
-        }
+        };
+        (matrix, m01_sign_mismatch)
     }
 }
 
@@ -337,12 +348,17 @@ impl<const LIMBS: usize> DividedIntMatrix<LIMBS> {
         self.inner.conditional_negate_bottom_row(negate);
     }
 
-    pub(super) const fn to_divided_pattern_matrix(self) -> DividedPatternMatrix<LIMBS> {
-        DividedPatternMatrix {
-            inner: self.inner.to_pattern_matrix(),
+    /// Convert this matrix to a [`DividedPatternMatrix`].
+    ///
+    /// See [`IntMatrix::to_pattern_matrix`] for the meaning of the returned [`Choice`].
+    pub(super) const fn to_divided_pattern_matrix(self) -> (DividedPatternMatrix<LIMBS>, Choice) {
+        let (inner, m01_sign_mismatch) = self.inner.to_pattern_matrix();
+        let matrix = DividedPatternMatrix {
+            inner,
             k: self.k,
             k_upper_bound: self.k_upper_bound,
-        }
+        };
+        (matrix, m01_sign_mismatch)
     }
 }
 
