@@ -32,6 +32,10 @@ use crate::{Limb, Uint, UintRef};
 
 pub const MIN_STARTING_LIMBS: usize = 16;
 
+/// Always use schoolbook multiplication on 32-bit bare-metal targets. There, Karatsuba gives little
+/// or no speedup, but costs flash and several kilobytes of stack.
+const SCHOOLBOOK_ONLY: bool = cfg!(all(target_os = "none", target_pointer_width = "32"));
+
 /// Compute a wide multiplication result for fixed-size arguments. Common power-of-two
 /// limb counts are implemented explicitly and used as a basis for general multiplication.
 ///
@@ -106,7 +110,7 @@ pub const fn widening_mul_fixed<const LHS: usize, const RHS: usize>(
     }
 
     // Handle relatively small integers
-    if LHS < MIN_STARTING_LIMBS || RHS < MIN_STARTING_LIMBS {
+    if SCHOOLBOOK_ONLY || LHS < MIN_STARTING_LIMBS || RHS < MIN_STARTING_LIMBS {
         let (mut lo, mut hi) = (Uint::ZERO, Uint::ZERO);
         schoolbook::mul_wide(
             lhs.as_limbs(),
@@ -198,7 +202,7 @@ pub const fn wrapping_mul_fixed<const LHS: usize>(
     }
 
     // Handle smaller integer sizes
-    if LHS < MIN_STARTING_LIMBS || rhs.nlimbs() < MIN_STARTING_LIMBS {
+    if SCHOOLBOOK_ONLY || LHS < MIN_STARTING_LIMBS || rhs.nlimbs() < MIN_STARTING_LIMBS {
         let mut lo = Uint::ZERO;
         let carry = schoolbook::wrapping_mul_add(lhs.as_limbs(), rhs.as_limbs(), lo.as_mut_limbs());
         return (lo, carry);
@@ -266,7 +270,7 @@ pub const fn widening_square_fixed<const LIMBS: usize>(
     }
 
     // Handle smaller integer sizes
-    if LIMBS < MIN_STARTING_LIMBS {
+    if SCHOOLBOOK_ONLY || LIMBS < MIN_STARTING_LIMBS {
         let (mut lo, mut hi) = (Uint::ZERO, Uint::ZERO);
         schoolbook::square_wide(uint.as_limbs(), lo.as_mut_limbs(), hi.as_mut_limbs());
         (lo, hi)
@@ -445,7 +449,7 @@ pub const fn wrapping_mul(lhs: &UintRef, rhs: &UintRef, out: &mut UintRef, add: 
         (rhs.leading(y_limit), lhs.leading(x_limit))
     };
 
-    if x.nlimbs() < MIN_STARTING_LIMBS {
+    if SCHOOLBOOK_ONLY || x.nlimbs() < MIN_STARTING_LIMBS {
         return schoolbook::wrapping_mul_add(x.as_limbs(), y.as_limbs(), out.as_mut_limbs());
     }
 
@@ -710,7 +714,7 @@ pub(crate) const fn wrapping_square(uint: &UintRef, out: &mut UintRef) -> Limb {
         let x_rem = uint.split_at(off_x).1.leading(x_rem_len);
         let out_rem_buf = out.trailing_mut(off_out);
 
-        if x_rem_len <= MIN_STARTING_LIMBS {
+        if SCHOOLBOOK_ONLY || x_rem_len <= MIN_STARTING_LIMBS {
             out_rem_buf.fill(Limb::ZERO);
             total_carry = schoolbook::wrapping_square(x_rem.as_limbs(), out_rem_buf.as_mut_limbs());
             break;
@@ -741,7 +745,7 @@ pub(crate) const fn wrapping_square(uint: &UintRef, out: &mut UintRef) -> Limb {
         } else {
             uint_len - off_x
         };
-        if x_rem_len <= MIN_STARTING_LIMBS {
+        if SCHOOLBOOK_ONLY || x_rem_len <= MIN_STARTING_LIMBS {
             break;
         }
 
