@@ -105,7 +105,11 @@ pub trait Encoding: Sized {
     /// Decode from the provided big endian bytes, truncating to the least significant bits in the
     /// event the given amount of data exceeds `bits_precision`.
     ///
-    /// Implementations may panic if `bits_precision` exceeds their underlying size.
+    /// # Panics
+    ///
+    /// The default implementation requires `bits_precision` to equal the bit width of
+    /// `Self::Repr` and panics otherwise; it also panics if `bytes` is shorter than
+    /// `Self::Repr`. Implementations may override this method to support other precisions.
     #[must_use]
     fn from_be_slice_truncated(bytes: &[u8], bits_precision: u32) -> Self {
         assert_eq!(bits_precision, bitlen::from_bytes(size_of::<Self::Repr>()));
@@ -116,7 +120,11 @@ pub trait Encoding: Sized {
     /// Decode from the provided little endian bytes, truncating to the least significant bits in
     /// the event the given amount of data exceeds `bits_precision`.
     ///
-    /// Implementations may panic if `bits_precision` exceeds their underlying size.
+    /// # Panics
+    ///
+    /// The default implementation requires `bits_precision` to equal the bit width of
+    /// `Self::Repr` and panics otherwise; it also panics if `bytes` is shorter than
+    /// `Self::Repr`. Implementations may override this method to support other precisions.
     #[must_use]
     fn from_le_slice_truncated(bytes: &[u8], bits_precision: u32) -> Self {
         assert_eq!(bits_precision, bitlen::from_bytes(size_of::<Self::Repr>()));
@@ -128,7 +136,12 @@ pub trait Encoding: Sized {
     /// truncating to the least significant bits in the event the given amount of data exceeds
     /// `bits_precision`.
     ///
-    /// Implementations may panic if `bits_precision` exceeds their underlying size.
+    /// # Panics
+    ///
+    /// The default implementation delegates to [`Self::from_be_slice_truncated`] or
+    /// [`Self::from_le_slice_truncated`], so it panics under the same conditions: `bits_precision`
+    /// must equal the bit width of `Self::Repr`, and `bytes` must be at least `Self::Repr` long.
+    /// Implementations may override this method to support other precisions.
     #[inline]
     #[must_use]
     fn from_slice_truncated(bytes: &[u8], bits_precision: u32, byte_order: ByteOrder) -> Self {
