@@ -1,5 +1,8 @@
 use super::FixedMontyParams;
-use super::mul::{almost_montgomery_reduce, mul_montgomery_form, square_repeat_montgomery_form};
+use super::mul::{
+    almost_montgomery_reduce, mul_montgomery_form, square_montgomery_form,
+    square_repeat_montgomery_form,
+};
 use crate::{AmmMultiplier, CtEq, Limb, MontyForm, Uint, UnsignedWithMontyForm, Word, word};
 use core::{array, mem};
 
@@ -12,7 +15,57 @@ const WINDOW_MASK: Word = (1 << WINDOW) - 1;
 #[allow(clippy::integer_division_remainder_used, reason = "constant")]
 const BITS_PER_WINDOW: u32 = Limb::BITS / WINDOW;
 
-/// Performs modular exponentiation using Montgomery's ladder.
+/// Raises a Montgomery residue to a public exponent. Short exponents use left-to-right
+/// binary exponentiation (Handbook of Applied Cryptography, Algorithm 14.79).
+pub(super) const fn pow_montgomery_form_vartime<const LIMBS: usize, const RHS_LIMBS: usize>(
+    x: &Uint<LIMBS>,
+    exponent: &Uint<RHS_LIMBS>,
+    params: &FixedMontyParams<LIMBS>,
+) -> Uint<LIMBS> {
+    // Inlining the windowed path can reserve its table in the caller's
+    // stack frame even when the exponent is small enough to skip it.
+    #[inline(never)]
+    const fn windowed<const LIMBS: usize, const RHS_LIMBS: usize>(
+        x: &Uint<LIMBS>,
+        exponent: &Uint<RHS_LIMBS>,
+        bits: u32,
+        params: &FixedMontyParams<LIMBS>,
+    ) -> Uint<LIMBS> {
+        pow_montgomery_form::<LIMBS, RHS_LIMBS, true>(x, exponent, bits, params)
+    }
+
+    let bits = exponent.bit_width_vartime();
+    if bits == 0 {
+        return *params.one();
+    }
+
+    // Building x^2 through x^15 costs 14 products. After the leading one,
+    // bits - 1 = 4q + r bits remain, with q full windows and 0 <= r < 4.
+    // Compared with the window loop, binary powering spends at most 3 extra
+    // multiplies per full lower window. For the leading window it needs at
+    // most r squares and r multiplies in place of one multiply. Counting a
+    // square as one product, 3q + 2r - 1 <= 14 through 18 bits, even for
+    // all ones. At 19 bits the bound first reaches 15.
+    if bits > 18 {
+        return windowed(x, exponent, bits, params);
+    }
+
+    // The leading one gives x. Appending bit b to a prefix p replaces p by
+    // 2p + b, so square x^p and multiply by x only for a set bit. For 65537
+    // this takes 16 squares and one multiply, with no table of powers.
+    let mut z = *x;
+    let mut i = bits - 1;
+    while i != 0 {
+        i -= 1;
+        z = square_montgomery_form(&z, params.modulus(), params.mod_neg_inv());
+        if exponent.bit_vartime(i) {
+            z = mul_montgomery_form(&z, x, params.modulus(), params.mod_neg_inv());
+        }
+    }
+    z
+}
+
+/// Performs fixed-window modular exponentiation in Montgomery form.
 /// `exponent_bits` represents the number of bits to take into account for the exponent.
 ///
 /// NOTE: the value of `exponent_bits` is leaked in the time pattern.
