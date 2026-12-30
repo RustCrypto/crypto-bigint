@@ -5,6 +5,7 @@ use crate::{
     MultiExponentiateBoundedExp, PowBoundedExp, Uint,
     modular::pow::{
         multi_exponentiate_montgomery_form_array, pow_montgomery_form, pow_montgomery_form_amm,
+        pow_montgomery_form_vartime,
     },
 };
 
@@ -45,12 +46,10 @@ impl<MOD: ConstMontyParams<LIMBS>, const LIMBS: usize> ConstMontyForm<MOD, LIMBS
     /// This method is variable time in `exponent`.
     #[must_use]
     pub const fn pow_vartime<const RHS_LIMBS: usize>(&self, exponent: &Uint<RHS_LIMBS>) -> Self {
-        let exponent_bits = exponent.bit_width_vartime();
         Self {
-            montgomery_form: pow_montgomery_form::<LIMBS, RHS_LIMBS, true>(
+            montgomery_form: pow_montgomery_form_vartime(
                 &self.montgomery_form,
                 exponent,
-                exponent_bits,
                 &MOD::PARAMS,
             ),
             phantom: core::marker::PhantomData,
@@ -168,6 +167,13 @@ mod tests {
 
         assert_eq!(res.retrieve(), U256::ONE);
         assert_eq!(res_vartime.retrieve(), U256::ONE);
+    }
+
+    #[test]
+    fn pow_vartime_65537_in_const_eval() {
+        const BASE: Fe = Fe::new(&U256::from_u8(7));
+        const RESULT: Fe = BASE.pow_vartime(&U256::from_u32(65537));
+        assert_eq!(RESULT, BASE.square_repeat_vartime(16).mul(&BASE));
     }
 
     #[test]

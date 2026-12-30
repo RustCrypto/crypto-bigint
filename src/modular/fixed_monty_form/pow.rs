@@ -5,6 +5,7 @@ use crate::{
     MultiExponentiateBoundedExp, PowBoundedExp, Uint,
     modular::pow::{
         multi_exponentiate_montgomery_form_array, pow_montgomery_form, pow_montgomery_form_amm,
+        pow_montgomery_form_vartime,
     },
 };
 
@@ -45,12 +46,10 @@ impl<const LIMBS: usize> FixedMontyForm<LIMBS> {
     /// This method is variable time in `exponent`.
     #[must_use]
     pub const fn pow_vartime<const RHS_LIMBS: usize>(&self, exponent: &Uint<RHS_LIMBS>) -> Self {
-        let exponent_bits = exponent.bit_width_vartime();
         Self {
-            montgomery_form: pow_montgomery_form::<LIMBS, RHS_LIMBS, true>(
+            montgomery_form: pow_montgomery_form_vartime(
                 &self.montgomery_form,
                 exponent,
-                exponent_bits,
                 &self.params,
             ),
             params: self.params,
@@ -176,6 +175,28 @@ mod tests {
 
         assert_eq!(res.retrieve(), U256::ONE);
         assert_eq!(res_vartime.retrieve(), U256::ONE);
+    }
+
+    #[test]
+    fn pow_vartime_across_window_threshold() {
+        let base = FixedMontyForm::new(&U256::from_u8(7), &PARAMS);
+
+        // Compare sparse and dense exponents on both sides of the 18-bit cutoff.
+        // Leading zero limbs must have no effect on the result.
+        for n in [
+            1,
+            2,
+            3,
+            65537,
+            1 << 17,
+            (1 << 18) - 1,
+            1 << 18,
+            (1 << 19) - 1,
+        ] {
+            let expected = base.pow(&U64::from_u32(n));
+            assert_eq!(base.pow_vartime(&U64::from_u32(n)), expected);
+            assert_eq!(base.pow_vartime(&U256::from_u32(n)), expected);
+        }
     }
 
     #[test]
